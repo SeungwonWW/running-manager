@@ -1,6 +1,6 @@
-import { and, desc, eq, isNotNull, isNull, lt, notInArray } from 'drizzle-orm'
+import { and, count, desc, eq, gt, isNotNull, isNull, lt, notInArray } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
-import { alertLog, favorites, races, refreshRuns } from '@/lib/db/schema'
+import { alertLog, favorites, passwordFailures, races, refreshRuns } from '@/lib/db/schema'
 import type * as schema from '@/lib/db/schema'
 import type { FavoriteRow, RaceSnapshot } from './alerts'
 
@@ -37,6 +37,10 @@ export interface RaceStore {
   startRun(now: Date): Promise<number>
   finishRun(id: number, now: Date, result: RunResult): Promise<void>
   latestRuns(): Promise<{ latest: RunSummary | null; lastOk: RunSummary | null }>
+  recordPasswordFailure(at: Date): Promise<void>
+  /** since 이후에 쌓인 비밀번호 실패 횟수. */
+  countPasswordFailures(since: Date): Promise<number>
+  clearPasswordFailures(): Promise<void>
 }
 
 const toSummary = (r: typeof refreshRuns.$inferSelect): RunSummary => ({
@@ -140,6 +144,19 @@ export function createStore(db: Db): RaceStore {
         .orderBy(desc(refreshRuns.finishedAt))
         .limit(1)
       return { latest: latest ? toSummary(latest) : null, lastOk: lastOk ? toSummary(lastOk) : null }
+    },
+
+    async recordPasswordFailure(at) {
+      await db.insert(passwordFailures).values({ failedAt: at })
+    },
+
+    async countPasswordFailures(since) {
+      const [row] = await db.select({ n: count() }).from(passwordFailures).where(gt(passwordFailures.failedAt, since))
+      return row.n
+    },
+
+    async clearPasswordFailures() {
+      await db.delete(passwordFailures)
     },
   }
 }

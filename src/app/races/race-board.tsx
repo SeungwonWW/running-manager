@@ -73,7 +73,7 @@ export function RaceBoard({ races: initial, today, updatedAt, banner, unlocked: 
       const add = !race.favorite
       const result = await setFavorite(pw === undefined ? { raceNo: race.no, add } : { raceNo: race.no, add, password: pw })
       if (!result.ok) {
-        if (result.reason === 'password') {
+        if (result.reason === 'password' || result.reason === 'locked') {
           setUnlocked(false)
           setError(result.message)
           setPending(race)

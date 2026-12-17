@@ -51,3 +51,9 @@ export const refreshRuns = pgTable(
   },
   (t) => [index('refresh_runs_started_idx').on(t.startedAt)],
 )
+
+/** 비밀번호를 틀린 시도. 일정 시간 안에 5번 쌓이면 잠근다. 맞게 넣으면 지운다. */
+export const passwordFailures = pgTable('password_failures', {
+  id: serial('id').primaryKey(),
+  failedAt: timestamp('failed_at', { withTimezone: true }).notNull().defaultNow(),
+})

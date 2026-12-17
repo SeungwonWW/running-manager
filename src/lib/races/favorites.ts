@@ -4,7 +4,11 @@ import type { RaceStore } from './store'
 
 export type ChangeFavoriteResult =
   | { ok: true; favorite: boolean; notice: string }
-  | { ok: false; reason: 'password' | 'not-found'; message: string }
+  | { ok: false; reason: 'password' | 'locked' | 'not-found'; message: string }
+
+const MAX_FAILURES = 5
+const LOCK_MS = 15 * 60 * 1000
+const LOCKED_MESSAGE = '비밀번호를 5번 틀려 잠시 잠겼어요. 15분 뒤에 다시 시도해 주세요.'
 
 function addedNotice(raw: string, today: string): string {
   const period = parsePeriod(raw)
@@ -32,12 +36,23 @@ export async function changeFavorite(input: {
   raceNo: number
   add: boolean
   today: string
+  /** 잠금 시간 판단에 쓰는 지금 시각. 기본은 실제 현재 시각. */
+  now?: Date
 }): Promise<ChangeFavoriteResult> {
   const { store, expectedPassword } = input
-  const allowed =
-    isUnlockToken(input.cookieToken, expectedPassword) ||
-    (input.password !== undefined && verifyPassword(input.password, expectedPassword))
-  if (!allowed) return { ok: false, reason: 'password', message: '비밀번호가 맞지 않아요.' }
+  if (!isUnlockToken(input.cookieToken, expectedPassword)) {
+    // 이미 비밀번호를 넣은 브라우저(쿠키)가 아니면 비밀번호로 확인한다. 틀린 시도가 5번 쌓이면 15분 동안 잠근다.
+    const now = input.now ?? new Date()
+    if ((await store.countPasswordFailures(new Date(now.getTime() - LOCK_MS))) >= MAX_FAILURES) {
+      return { ok: false, reason: 'locked', message: LOCKED_MESSAGE }
+    }
+    if (input.password === undefined || !verifyPassword(input.password, expectedPassword)) {
+      // 비밀번호를 아예 보내지 않은 요청은 추측이 아니므로 실패로 세지 않는다.
+      if (input.password !== undefined) await store.recordPasswordFailure(now)
+      return { ok: false, reason: 'password', message: '비밀번호가 맞지 않아요.' }
+    }
+    await store.clearPasswordFailures()
+  }
 
   if (!input.add) {
     await store.removeFavorite(input.raceNo)

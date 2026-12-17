@@ -110,3 +110,50 @@ describe('추가·해제 직후 안내', () => {
     expect(r).toMatchObject({ notice: '관심 대회에서 해제했어요. 더 이상 알림을 보내지 않아요.' })
   })
 })
+
+describe('비밀번호 5회 제한', () => {
+  const T0 = new Date('2026-12-17T03:00:00Z')
+  const minutes = (n: number) => new Date(T0.getTime() + n * 60_000)
+  const wrong = (now = T0) => add(1, { password: 'wrong', now })
+  const LOCK = '비밀번호를 5번 틀려 잠시 잠겼어요. 15분 뒤에 다시 시도해 주세요.'
+
+  test('4번까지 틀려도 맞는 비밀번호는 통과한다', async () => {
+    for (let i = 0; i < 4; i++) await wrong()
+    expect(await add(1, { now: T0 })).toMatchObject({ ok: true })
+  })
+
+  test('5번 틀리면 잠기고, 그 뒤에는 맞는 비밀번호도 받지 않는다', async () => {
+    for (let i = 0; i < 5; i++) expect(await wrong()).toMatchObject({ reason: 'password' })
+    expect(await add(1, { now: minutes(1) })).toEqual({ ok: false, reason: 'locked', message: LOCK })
+    expect(await store.listFavorites()).toEqual([])
+  })
+
+  test('잠긴 동안 틀린 시도를 더 해도 잠금이 늘어나지 않는다(15분 뒤에 풀린다)', async () => {
+    for (let i = 0; i < 5; i++) await wrong()
+    for (let i = 0; i < 5; i++) await wrong(minutes(10))
+    expect(await add(1, { now: minutes(16) })).toMatchObject({ ok: true })
+  })
+
+  test('15분이 지나면 다시 시도할 수 있다', async () => {
+    for (let i = 0; i < 5; i++) await wrong()
+    expect(await add(1, { now: minutes(14) })).toMatchObject({ reason: 'locked' })
+    expect(await add(1, { now: minutes(16) })).toMatchObject({ ok: true })
+  })
+
+  test('맞게 넣으면 실패 횟수가 처음부터 다시 센다', async () => {
+    for (let i = 0; i < 4; i++) await wrong()
+    await add(1, { now: T0 })
+    for (let i = 0; i < 4; i++) await wrong()
+    expect(await add(2, { now: T0 })).toMatchObject({ ok: true })
+  })
+
+  test('이미 비밀번호를 넣은 브라우저(표시가 맞는 쿠키)는 잠겨 있어도 통한다', async () => {
+    for (let i = 0; i < 5; i++) await wrong()
+    expect(await add(1, { password: undefined, cookieToken: unlockToken(PW), now: minutes(1) })).toMatchObject({ ok: true })
+  })
+
+  test('비밀번호 없이 요청해도 실패로 세지 않는다', async () => {
+    for (let i = 0; i < 6; i++) await add(1, { password: undefined, now: T0 })
+    expect(await add(1, { now: T0 })).toMatchObject({ ok: true })
+  })
+})

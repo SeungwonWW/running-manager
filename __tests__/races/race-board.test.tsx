@@ -175,6 +175,16 @@ describe('관심 대회 변경', () => {
     expect(star('경주 통포트레일').textContent).toBe('☆ 관심')
   })
 
+  test('잠겼다는 응답이면 안내 문구를 창 안에 보여주고 창을 유지한다', async () => {
+    const setFavorite = vi.fn<SetFavorite>(async () => ({ ok: false, reason: 'locked', message: '비밀번호를 5번 틀려 잠시 잠겼어요. 15분 뒤에 다시 시도해 주세요.' }))
+    setup({ setFavorite })
+    fireEvent.click(star('경주 통포트레일'))
+    fireEvent.change(screen.getByPlaceholderText('비밀번호'), { target: { value: 'pw' } })
+    fireEvent.click(screen.getByRole('button', { name: '확인' }))
+    expect(await screen.findByText(/5번 틀려 잠시 잠겼어요/)).toBeDefined()
+    expect(screen.getByRole('dialog')).toBeDefined()
+  })
+
   test('한 번 맞게 넣은 뒤에는 다시 묻지 않고 바로 바뀐다', async () => {
     const { setFavorite } = setup()
     fireEvent.click(star('경주 통포트레일'))

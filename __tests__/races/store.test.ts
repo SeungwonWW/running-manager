@@ -88,6 +88,24 @@ describe('알림 기록', () => {
   })
 })
 
+describe('비밀번호 실패 기록', () => {
+  test('기준 시각 이후의 실패만 센다', async () => {
+    const t = (min: number) => new Date(Date.UTC(2026, 11, 17, 0, min))
+    await store.recordPasswordFailure(t(0))
+    await store.recordPasswordFailure(t(10))
+    await store.recordPasswordFailure(t(20))
+    expect(await store.countPasswordFailures(t(5))).toBe(2)
+    expect(await store.countPasswordFailures(t(-1))).toBe(3)
+    expect(await store.countPasswordFailures(t(0))).toBe(2) // 기준 시각 정각의 실패는 만료로 본다
+  })
+
+  test('지우면 0이 된다', async () => {
+    await store.recordPasswordFailure(new Date())
+    await store.clearPasswordFailures()
+    expect(await store.countPasswordFailures(new Date(0))).toBe(0)
+  })
+})
+
 describe('갱신 실행 기록', () => {
   test('가장 최근 실행과 마지막 성공 실행을 구분해 돌려준다', async () => {
     const t = (h: number) => new Date(Date.UTC(2026, 11, 17, h))
