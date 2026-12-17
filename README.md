@@ -42,3 +42,9 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 - 매일 갱신: Vercel Schedules `refresh-races` (한국시간 00:00~00:15). 지금 한 번 돌리려면 `vercel schedules invoke refresh-races`
 - 배포 후 90일 점검: `docs/specs/race-registration-alert/check-alerts` (놓친 대회 목록과 PASS/FAIL)
 - 러너용 지도를 배포하면 `src/lib/features.ts`의 `MAP_ENABLED`를 `true`로 바꿔 상단 메뉴를 보이게 한다.
+
+## 러너용 지도 (docs/specs/runner-route-map)
+
+- 환경 변수(Vercel과 `.env.local`): `NEXT_PUBLIC_NCP_MAPS_CLIENT_ID`, `NCP_MAPS_CLIENT_SECRET`, `NAVER_HUB_SEARCH_CLIENT_ID`, `NAVER_HUB_SEARCH_CLIENT_SECRET`
+- NCP Maps Application 서비스 URL에 `http://localhost:3000`과 배포 도메인을 등록해야 지도가 뜬다. 개발 서버는 3000번 포트로 연다.
+- DB 스키마 적용: `npm run db:migrate` (`routes` 테이블)
