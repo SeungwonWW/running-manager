@@ -31,8 +31,8 @@ type Found = { status: 'list'; items: Place[] } | { status: 'empty'; query: stri
 const PIN_LABEL: Record<PinType, string> = { start: '출발', mid: '중간', end: '도착' }
 const PIN_DOT: Record<PinType, string> = { start: 'bg-[#2e7d32]', mid: 'border-2 border-[#ff5722] bg-white', end: 'bg-[#e53935]' }
 const SEARCH_ZOOM = 16
-const btn = 'rounded-lg border border-line bg-surface px-2.5 py-2.5 text-[13px] text-foreground disabled:opacity-40 md:py-2'
-const primary = 'rounded-lg border border-foreground bg-foreground px-2.5 py-2.5 text-[13px] text-white disabled:opacity-40 md:py-2'
+const btn = 'rounded-xl border border-line bg-surface px-2.5 py-2.5 text-[13px] font-medium text-foreground hover:border-primary/50 hover:bg-primary-soft disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-surface md:py-2'
+const primary = 'rounded-xl border border-primary bg-primary px-2.5 py-2.5 text-[13px] font-bold text-white shadow-[0_4px_12px_-4px_rgba(255,87,34,0.6)] hover:bg-primary-strong disabled:opacity-40 disabled:shadow-none md:py-2'
 
 export function RouteEditor({ loaded, unlocked: unlockedAtStart, saveRoute, MapView = NaverRunMap, router, fetchFn }: Props) {
   const [editor, setEditor] = useState<EditorState>(() => (loaded ? loadRoute(loaded.snap) : initialEditor()))
@@ -167,17 +167,17 @@ export function RouteEditor({ loaded, unlocked: unlockedAtStart, saveRoute, MapV
             autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5 text-[15px]"
+            className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] shadow-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
-          <button type="submit" className={btn}>검색</button>
+          <button type="submit" className={`${primary} px-4`}>검색</button>
         </form>
         {found && (
-          <div className="absolute inset-x-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+          <div className="absolute inset-x-0 top-[calc(100%+4px)] z-30 animate-pop overflow-hidden rounded-xl border border-line bg-surface shadow-xl">
             {found.status === 'list' &&
               found.items.map((p, i) => (
-                <button key={i} type="button" onClick={() => pick(p)} className="block w-full border-0 px-3 py-2.5 text-left hover:bg-background [&+button]:border-t [&+button]:border-line">
+                <button key={i} type="button" onClick={() => pick(p)} className="block w-full border-0 px-3 py-2.5 text-left hover:bg-primary-soft [&+button]:border-t [&+button]:border-line">
                   <div className="text-sm font-semibold">
-                    <span className="mr-1.5 inline-block rounded-full border border-line px-1.5 text-[11px] font-normal text-muted">{p.kind}</span>
+                    <span className="mr-1.5 inline-block rounded-full bg-primary-soft px-1.5 text-[11px] font-semibold text-primary-strong">{p.kind}</span>
                     {p.name}
                   </div>
                   <div className="mt-0.5 text-xs text-muted">{p.address}</div>
@@ -191,7 +191,7 @@ export function RouteEditor({ loaded, unlocked: unlockedAtStart, saveRoute, MapV
 
       <div className="grid items-start gap-3 md:grid-cols-[1fr_300px]">
         <MapView route={editor.route} segs={editor.segs} searchMark={searchMark} bike={bike} onTap={tap} focus={focus}>
-          <div role="group" aria-label="찍을 핀" className="absolute left-2.5 top-2.5 z-10 flex overflow-hidden rounded-[10px] border border-line bg-white shadow-sm">
+          <div role="group" aria-label="찍을 핀" className="absolute left-2.5 top-2.5 z-10 flex gap-0.5 overflow-hidden rounded-xl bg-white p-1 shadow-md">
             {(['start', 'mid', 'end'] as const).map((t) => (
               <button
                 key={t}
@@ -199,7 +199,7 @@ export function RouteEditor({ loaded, unlocked: unlockedAtStart, saveRoute, MapV
                 aria-pressed={editor.pinType === t}
                 disabled={!canSelect(editor, t)}
                 onClick={() => setEditor(selectPinType(editor, t))}
-                className={`flex items-center gap-1.5 px-3 py-2.5 text-[13px] disabled:opacity-35 md:py-2 md:text-xs [&+button]:border-l [&+button]:border-line ${editor.pinType === t ? 'bg-[#263238] text-white' : 'text-foreground'}`}
+                className={`flex items-center gap-1.5 px-3 py-2.5 text-[13px] disabled:opacity-35 rounded-lg md:py-1.5 md:text-xs ${editor.pinType === t ? 'bg-ink font-semibold text-white' : 'text-foreground hover:bg-background'}`}
               >
                 <i className={`inline-block size-2.5 rounded-full ${PIN_DOT[t]}`} />
                 {PIN_LABEL[t]}
@@ -207,32 +207,36 @@ export function RouteEditor({ loaded, unlocked: unlockedAtStart, saveRoute, MapV
             ))}
           </div>
           <div className="absolute right-2.5 top-2.5 z-10 flex flex-col gap-1.5">
-            <button type="button" aria-pressed={bike} onClick={() => setBike(!bike)} className={`rounded-lg border px-2.5 py-2 text-xs shadow-sm ${bike ? 'border-[#2e7d32] bg-[#2e7d32] text-white' : 'border-line bg-white'}`}>🚲 자전거도로</button>
-            <button type="button" onClick={locate} className="rounded-lg border border-line bg-white px-2.5 py-2 text-xs shadow-sm">◎ 내 위치</button>
+            <button type="button" aria-pressed={bike} onClick={() => setBike(!bike)} className={`rounded-xl border px-2.5 py-2 text-xs font-medium shadow-md ${bike ? 'border-[#2e7d32] bg-[#2e7d32] text-white' : 'border-white bg-white'}`}>🚲 자전거도로</button>
+            <button type="button" onClick={locate} className="rounded-xl border border-white bg-white px-2.5 py-2 text-xs font-medium shadow-md hover:text-primary">◎ 내 위치</button>
           </div>
-          <p className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 max-w-[calc(100%-70px)] rounded-lg bg-white/90 px-2.5 py-1.5 text-xs text-[#555]">{hint}</p>
+          <p className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 max-w-[calc(100%-70px)] rounded-xl border-l-4 border-primary bg-white/95 px-2.5 py-1.5 text-xs font-medium text-foreground shadow-md">{hint}</p>
         </MapView>
 
-        <aside className="rounded-xl border border-line bg-surface p-3.5">
-          {loadedInfo && <div className="mb-2.5 rounded-md bg-[#f1f1f1] px-2 py-1.5 text-xs">불러온 경로: {loadedInfo.name}</div>}
-          <div className="text-xs text-muted">1바퀴 거리</div>
-          <div className="text-[28px] font-extrabold tracking-tight md:text-[34px]" data-testid="lap-distance">{formatKm(lapM)}<small className="ml-0.5 text-[15px] font-semibold">km</small></div>
+        <aside className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+          <div className="relative bg-ink px-4 pb-4 pt-3.5 text-white">
+            <span aria-hidden className="pointer-events-none absolute -right-1 -top-2 select-none text-6xl opacity-20">👟</span>
+          {loadedInfo && <div className="relative mb-2.5 w-fit max-w-full truncate rounded-full bg-white/15 px-2.5 py-1 text-xs">불러온 경로: {loadedInfo.name}</div>}
+            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">1바퀴 거리</div>
+            <div className="text-[34px] font-black leading-tight tracking-tight tabular-nums md:text-[42px]" data-testid="lap-distance">{formatKm(lapM)}<small className="ml-1 text-[15px] font-semibold text-white/70">km</small></div>
+          </div>
+          <div className="p-4">
           <div className="mt-2 flex items-center justify-between gap-2 md:mt-3">
             <span className="text-xs text-muted">바퀴 수</span>
-            <span className="inline-flex items-center overflow-hidden rounded-full border border-line">
-              <button type="button" aria-label="바퀴 줄이기" onClick={() => setEditor(stepLaps(editor, -1))} className="h-9 w-10 text-base">−</button>
-              <span className="min-w-11 text-center text-sm">{editor.laps}바퀴</span>
-              <button type="button" aria-label="바퀴 늘리기" onClick={() => setEditor(stepLaps(editor, 1))} className="h-9 w-10 text-base">＋</button>
+            <span className="inline-flex items-center gap-1 rounded-full bg-background p-1">
+              <button type="button" aria-label="바퀴 줄이기" onClick={() => setEditor(stepLaps(editor, -1))} className="size-8 rounded-full bg-surface text-base shadow-sm hover:text-primary">−</button>
+              <span className="min-w-12 text-center text-sm font-bold">{editor.laps}바퀴</span>
+              <button type="button" aria-label="바퀴 늘리기" onClick={() => setEditor(stepLaps(editor, 1))} className="size-8 rounded-full bg-surface text-base shadow-sm hover:text-primary">＋</button>
             </span>
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 md:mt-3">
             <span className="text-xs text-muted">총 거리</span>
-            <span className="text-sm font-semibold" data-testid="total-distance">{formatKm(lapM * editor.laps)} km</span>
+            <span className="rounded-full bg-accent px-2.5 py-0.5 text-sm font-extrabold text-ink tabular-nums" data-testid="total-distance">{formatKm(lapM * editor.laps)} km</span>
           </div>
           <div className="mt-3.5 text-xs text-muted">다음 구간 잇는 방식</div>
-          <div role="group" aria-label="다음 구간 잇는 방식" className="mt-1.5 flex overflow-hidden rounded-lg border border-line">
+          <div role="group" aria-label="다음 구간 잇는 방식" className="mt-1.5 flex gap-1 rounded-xl bg-background p-1">
             {([['path', '러닝길 따라'], ['line', '직선']] as [Mode, string][]).map(([m, label]) => (
-              <button key={m} type="button" aria-pressed={editor.mode === m} onClick={() => setEditor(setMode(editor, m))} className={`flex-1 py-2.5 text-sm md:text-[13px] ${editor.mode === m ? 'bg-foreground text-white' : ''}`}>{label}</button>
+              <button key={m} type="button" aria-pressed={editor.mode === m} onClick={() => setEditor(setMode(editor, m))} className={`flex-1 rounded-lg py-2 text-sm md:text-[13px] ${editor.mode === m ? 'bg-ink font-semibold text-white shadow-sm' : 'text-foreground hover:bg-surface'}`}>{label}</button>
             ))}
           </div>
           <div className="mt-3 grid grid-cols-4 gap-1.5 md:grid-cols-2">
@@ -240,6 +244,7 @@ export function RouteEditor({ loaded, unlocked: unlockedAtStart, saveRoute, MapV
             <button type="button" className={btn} disabled={!hasLine || busy} onClick={() => void guarded(() => closeLoop(editor, routerImpl))}>⟲ 출발점</button>
             <button type="button" className={`${btn} text-[#c62828]`} disabled={!editor.route.start || busy} onClick={() => { setEditor(clearRoute(editor)); setLoadedInfo(null) }}>지우기</button>
             <button type="button" className={primary} disabled={!hasLine || busy} onClick={() => setDialog(true)}>저장</button>
+          </div>
           </div>
         </aside>
       </div>
@@ -260,15 +265,15 @@ export function RouteEditor({ loaded, unlocked: unlockedAtStart, saveRoute, MapV
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-32px)] max-w-md -translate-x-1/2 items-center gap-2.5 rounded-xl bg-[#222] px-3.5 py-2.5 text-[13px] text-white md:w-auto">
+        <div role="status" className="fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-32px)] max-w-md -translate-x-1/2 items-center gap-2.5 animate-pop rounded-xl border-l-4 border-accent bg-ink px-4 py-2.5 text-[13px] text-white shadow-xl md:w-auto">
           <span className="min-w-0 break-words">{toast.msg}</span>
           {toast.action && (
-            <button type="button" onClick={() => { const a = toast.action!; setToast(null); a.run() }} className="shrink-0 rounded-md border border-[#666] px-2 py-0.5 text-xs">{toast.action.label}</button>
+            <button type="button" onClick={() => { const a = toast.action!; setToast(null); a.run() }} className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-ink">{toast.action.label}</button>
           )}
         </div>
       )}
       <p className="mt-3 text-center text-xs text-muted">
-        <Link href="/map/routes" className="underline">내 경로</Link>에서 저장한 경로를 다시 불러와 고치거나 공유할 수 있어요.
+        <Link href="/map/routes" className="font-semibold text-primary underline-offset-2 hover:underline">내 경로</Link>에서 저장한 경로를 다시 불러와 고치거나 공유할 수 있어요.
       </p>
     </div>
   )
@@ -294,8 +299,8 @@ function SaveDialog(props: {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/35">
-      <form role="dialog" aria-modal="true" aria-labelledby="save-title" onSubmit={submit} className="w-[min(360px,92%)] rounded-xl bg-surface p-[18px]">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/50 backdrop-blur-[2px]">
+      <form role="dialog" aria-modal="true" aria-labelledby="save-title" onSubmit={submit} className="w-[min(360px,92%)] animate-pop rounded-2xl bg-surface p-5 shadow-2xl">
         <h3 id="save-title" className="m-0 mb-1.5 text-base font-semibold">경로 저장</h3>
         <p className="m-0 mb-2.5 text-[13px] text-muted">저장하면 내 경로에서 다시 불러오고 공유 링크를 만들 수 있어요.</p>
         {props.canOverwrite && (
@@ -305,11 +310,11 @@ function SaveDialog(props: {
           </div>
         )}
         <label htmlFor="route-name" className="mb-1 mt-2.5 block text-xs text-muted">경로 이름</label>
-        <input id="route-name" value={name} maxLength={40} placeholder="예: 여의도–반포 한강 왕복" onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-line px-2.5 py-2.5 text-base" autoFocus />
+        <input id="route-name" value={name} maxLength={40} placeholder="예: 여의도–반포 한강 왕복" onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-line px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" autoFocus />
         {!props.unlocked && (
           <>
             <label htmlFor="route-password" className="mb-1 mt-2.5 block text-xs text-muted">비밀번호</label>
-            <input id="route-password" type="password" value={password} placeholder="비밀번호" autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} className="w-full rounded-lg border border-line px-2.5 py-2.5 text-base" />
+            <input id="route-password" type="password" value={password} placeholder="비밀번호" autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-line px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
           </>
         )}
         {error && <p role="alert" className="mt-1.5 text-xs text-[#c62828]">{error}</p>}

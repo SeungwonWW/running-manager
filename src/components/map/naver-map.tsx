@@ -200,7 +200,7 @@ export function NaverRunMap({ route, segs, searchMark, bike = true, onTap, focus
 
   return (
     <div>
-      <div className="relative h-[52vh] min-h-[320px] overflow-hidden rounded-xl border border-line bg-[#eef0ea] md:h-[560px]">
+      <div className="relative h-[52vh] min-h-[320px] overflow-hidden rounded-2xl border border-line bg-[#eaf1e4] shadow-sm md:h-[560px]">
         {/* 네이버 SDK가 지도 컨테이너의 position을 바꾸므로, 크기는 바깥 래퍼가 정한다. */}
         <div className="absolute inset-0">
           <div ref={box} className="h-full w-full touch-none" aria-label="지도" />
@@ -213,7 +213,7 @@ export function NaverRunMap({ route, segs, searchMark, bike = true, onTap, focus
           <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">지도를 불러오는 중이에요…</p>
         ) : null}
         {children}
-        <div className="absolute bottom-10 right-2.5 z-10 flex flex-col overflow-hidden rounded-lg border border-line bg-white shadow-sm">
+        <div className="absolute bottom-10 right-2.5 z-10 flex flex-col overflow-hidden rounded-xl bg-white shadow-md">
           <button type="button" aria-label="확대" onClick={() => zoom(1)} className="h-10 w-10 text-lg text-foreground md:h-9 md:w-9">＋</button>
           <button type="button" aria-label="축소" onClick={() => zoom(-1)} className="h-10 w-10 border-t border-line text-lg text-foreground md:h-9 md:w-9">−</button>
         </div>
