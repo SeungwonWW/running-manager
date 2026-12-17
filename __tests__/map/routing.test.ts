@@ -37,6 +37,13 @@ describe('OSM 도보 경로 서버 호출', () => {
     expect((fetchFn.mock.calls[0] as unknown as [string])[0]).toBe('https://routing.openstreetmap.de/routed-foot/nearest/v1/foot/127,37.5?number=1')
   })
 
+  it('대기 중인 요청이 너무 많으면 더 받지 않고 던진다', async () => {
+    const fetchFn = vi.fn(async () => json(osrmOk))
+    const router = createOsmRouter({ fetchFn: fetchFn as unknown as typeof fetch, userAgent: 'x', minIntervalMs: 0, maxPending: 2 })
+    const calls = [1, 2, 3].map((i) => router.route([127, 37.5], [127 + i / 10, 37.5]).then(() => 'ok', () => 'full'))
+    expect(await Promise.all(calls)).toEqual(['ok', 'ok', 'full'])
+  })
+
   it('요청은 최소 간격을 두고 한 번에 하나씩 보낸다 (서버 이용 조건: 초당 1회)', async () => {
     let t = 0
     const sleeps: number[] = []

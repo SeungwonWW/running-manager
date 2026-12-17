@@ -16,6 +16,9 @@ export function createOsmRouter(opts: {
   baseUrl?: string
   userAgent: string
   minIntervalMs?: number
+  /** 한 번에 줄 세울 수 있는 요청 수. 넘치면 새 요청은 바로 던진다. */
+  maxPending?: number
+  timeoutMs?: number
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }) {
@@ -23,6 +26,9 @@ export function createOsmRouter(opts: {
   const gap = opts.minIntervalMs ?? 1100
   const now = opts.now ?? Date.now
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const maxPending = opts.maxPending ?? 8
+  const timeoutMs = opts.timeoutMs ?? 10000
+  let pending = 0
   let lastAt: number | null = null
   let tail: Promise<unknown> = Promise.resolve()
 
@@ -33,11 +39,13 @@ export function createOsmRouter(opts: {
         if (wait > 0) await sleep(wait)
       }
       lastAt = now()
-      const res = await opts.fetchFn(base + path, { headers: { 'user-agent': opts.userAgent }, cache: 'no-store' })
+      const res = await opts.fetchFn(base + path, { headers: { 'user-agent': opts.userAgent }, cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) })
       if (!res.ok) throw new Error(`경로 서버 오류 ${res.status}`)
       return (await res.json()) as OsrmRoute
     }
-    const result = tail.then(run, run)
+    if (pending >= maxPending) return Promise.reject(new Error('경로 서버 대기열이 가득 찼어요.'))
+    pending++
+    const result = tail.then(run, run).finally(() => pending--)
     tail = result.catch(() => undefined)
     return result
   }
