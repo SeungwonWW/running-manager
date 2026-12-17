@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp, unique } from 'drizzle-orm/pg-core'
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, serial, text, timestamp, unique } from 'drizzle-orm/pg-core'
+import type { Route, Seg } from '@/lib/map/editor'
 
 /** 마라톤온라인에서 읽은 오늘 이후 대회. 마지막 성공 갱신 기준. */
 export const races = pgTable('races', {
@@ -56,4 +57,16 @@ export const refreshRuns = pgTable(
 export const passwordFailures = pgTable('password_failures', {
   id: serial('id').primaryKey(),
   failedAt: timestamp('failed_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** 저장한 러닝 경로. id는 공유 링크에 그대로 쓰는 짐작할 수 없는 값이다. 경로선(segs)은 저장한 그대로 다시 쓴다. */
+export const routes = pgTable('routes', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  route: jsonb('route').$type<Route>().notNull(),
+  segs: jsonb('segs').$type<Seg[]>().notNull(),
+  distanceM: doublePrecision('distance_m').notNull(),
+  loop: boolean('is_loop').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })

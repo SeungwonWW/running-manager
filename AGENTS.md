@@ -26,9 +26,10 @@ Location search uses two NAVER APIs, called from the server so keys stay
 secret. No official agent skill exists for either. When work touches search,
 first read the current official docs and reconcile them with the request
 format the project sends:
-- Place names: NAVER Search API, local search
-  (https://developers.naver.com/docs/serviceapi/search/local/local.md),
-  keyed by a NAVER Developers application.
+- Place names: NAVER API HUB local search
+  (`https://naverapihub.apigw.ntruss.com/search/v1/local`; the old NAVER
+  Developers Search API stops issuing new keys on 2026-07-31), keyed by a
+  NAVER API HUB application.
 - Addresses: NCP Maps Geocoding
   (https://api.ncloud-docs.com/docs/application-maps-geocoding), keyed by the
   same NCP Maps application as the map.
