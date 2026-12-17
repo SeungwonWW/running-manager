@@ -1,0 +1,751 @@
+<!--
+  prototype shell: the review chrome every prototype starts from.
+
+  Keep this comment in the prototype you grow from here: it is the contract,
+  and later turns work from that file rather than from this one.
+
+  Contract (extend product screens; keep the review shell):
+  - Product:  .sh-stage contains only end-user product UI. Keep review notes,
+               rationale, instructions, and approval controls in conversation.
+  - Screens:  <section data-screen="slug" data-title="Label"> inside .sh-stage.
+               The selector, arrow keys, and #hash routing build themselves.
+               Use one option per product destination or distinct surface,
+               named by its product role. Keep baselines, variants, comparison
+               labels, steps, indexes, and progress out of names and states.
+               Links may use href="#slug".
+  - States:   "Default" is automatic. A screen declares only representative
+               presets in data-states="Empty,Error". Use natural, screen-specific
+               names. Reserve presets for important multi-step results, forced
+               data or errors, or materially different structure; keep one-click
+               and transient states as interactions. Use data-when="Empty" on
+               preset-only elements. Call prototypeShell.setState("Name") on
+               entry and setState("Default") on exit, including when repeated
+               actions cross a preset condition.
+  - Viewport: "vp (m)" cycles full / 390 / 768. The 390 preset is a
+               fixed-height, internally scrolling phone frame. Start a
+               mobile-first prototype by adding class="sh-vp-390" to <body>
+               (or a bootstrap classList.add before the chrome script runs).
+  - Pinning:  keep in-frame bars (tab bars, CTAs) inside the phone with
+               position: sticky; position: fixed pins to the browser window.
+  - Tokens:   replace the project-tokens block with project tokens copied
+               verbatim. Map differing names to --background, --foreground, and
+               --font afterwards; replace network fonts with a system stack and
+               note that substitution. Without a design system, keep this
+               palette as the finished style. When the project ships dark
+               tokens, copy them under .sh-theme-dark, which the shell sets
+               on both the root element and body, so :root.sh-theme-dark and
+               body.sh-theme-dark work too. A .dark class or a
+               prefers-color-scheme media query copied verbatim would follow
+               the reviewer's system instead of the toggle.
+  - Theme:    the light / dark switch (t) changes the product surface only.
+               It appears only when a .sh-theme-dark rule declares dark tokens,
+               so a prototype without them carries no theme control. Prototypes
+               always load light; the review bar keeps its own dark styling in
+               both themes so it still reads as chrome.
+  - Placeholders: .wf-pic stands in for pictures the prototype has no real
+               files for. Use real text everywhere text belongs.
+
+  - Chrome:   Keep exactly the screen selector, selected-screen state selector,
+               viewport cycle, and theme toggle.
+
+  Self-contained by design: no build, no framework, no network.
+-->
+<meta charset="utf-8">
+<title>러너용 지도 시안</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ── project tokens: the project's own, or this minimal set as-is ── */
+  :root {
+    --background: #f6f6f6;
+    --surface: #ffffff;
+    --foreground: #3a3a3a;
+    --muted: #9a9a9a;
+    --line: #dcdcdc;
+    --accent: #6b6b6b;
+    --radius: 6px;
+    --font: system-ui, sans-serif;
+  }
+
+  /* ── product styles ── */
+  .appnav { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:0 0 10px }
+  .appnav a { padding:10px 14px; font-size:14px; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px }
+  .appnav a.on { color:var(--foreground); font-weight:600; border-bottom-color:var(--foreground) }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0 10px; flex-wrap:wrap }
+  .top h1 { margin:0; font-size:20px }
+  .nav { display:inline-flex; border:1px solid var(--line); border-radius:99px; overflow:hidden; background:var(--surface) }
+  .nav a { padding:7px 14px; font-size:13px; color:var(--foreground); text-decoration:none }
+  .nav a.on { background:var(--foreground); color:#fff }
+  .editor { display:grid; grid-template-columns:1fr 300px; gap:12px; align-items:start }
+  .mapbox { position:relative; background:#eef0ea; border:1px solid var(--line); border-radius:10px; overflow:hidden; touch-action:manipulation }
+  .mapbox svg { display:block; width:100%; height:auto; cursor:crosshair }
+  .maptools { position:absolute; top:10px; right:10px; display:flex; flex-direction:column; gap:6px }
+  .mt { background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; font-size:12px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.08) }
+  .mt.on { background:#2e7d32; color:#fff; border-color:#2e7d32 }
+  .hint { position:absolute; left:10px; bottom:10px; background:rgba(255,255,255,.92); border-radius:8px; padding:6px 10px; font-size:12px; color:#555; max-width:70% }
+  .attr { position:absolute; right:8px; bottom:6px; font-size:10px; color:#777 }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px }
+  .dist { font-size:34px; font-weight:800; letter-spacing:-.5px }
+  .dist small { font-size:15px; font-weight:600; margin-left:3px }
+  .sublbl { color:var(--muted); font-size:12px }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px }
+  .stepper { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:99px; overflow:hidden }
+  .stepper button { border:0; background:none; width:34px; height:32px; font-size:16px; cursor:pointer }
+  .stepper span { min-width:44px; text-align:center; font-size:14px }
+  .total { font-size:14px; font-weight:600 }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-top:6px }
+  .seg button { flex:1; border:0; background:none; padding:8px 4px; font:inherit; font-size:13px; cursor:pointer }
+  .seg button.on { background:var(--foreground); color:#fff }
+  .actions { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:12px }
+  .btn { border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; cursor:pointer; color:var(--foreground) }
+  .btn:disabled { opacity:.4; cursor:default }
+  .btn.primary { background:var(--foreground); color:#fff; border-color:var(--foreground) }
+  .btn.wide { grid-column:1 / -1 }
+  .btn.danger { color:#c62828 }
+  .loaded { font-size:12px; background:#f1f1f1; border-radius:6px; padding:6px 8px; margin-bottom:10px }
+  .modal-back { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; z-index:50 }
+  .modal { background:var(--surface); border-radius:12px; padding:18px; width:min(360px,92%) }
+  .modal h3 { margin:0 0 6px; font-size:16px }
+  .modal p { margin:0 0 10px; color:var(--muted); font-size:13px }
+  .modal label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px }
+  .modal input { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; font-size:15px }
+  .modal .err { color:#c62828; font-size:12px; margin-top:6px }
+  .modal .choice { display:flex; flex-direction:column; gap:6px; margin-top:10px; font-size:13px }
+  .modal .rowbtn { display:flex; gap:8px; justify-content:flex-end; margin-top:14px }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:9px 14px; border-radius:10px; font-size:13px; z-index:60; display:flex; gap:10px; align-items:center }
+  .toast button { background:none; border:1px solid #666; color:#fff; border-radius:6px; padding:3px 8px; font:inherit; font-size:12px; cursor:pointer }
+  /* routes list */
+  .lock { max-width:360px; margin:40px auto; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:20px; text-align:center }
+  .lock input { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; font-size:15px; margin:12px 0 6px }
+  .rcard { display:grid; grid-template-columns:96px 1fr; gap:12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px }
+  .thumb { width:96px; height:72px; border-radius:6px; background:#eef0ea; overflow:hidden }
+  .thumb svg { width:100%; height:100% }
+  .rname { font-weight:600 }
+  .rmeta { color:var(--muted); font-size:12px; margin-top:2px }
+  .rbtns { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px }
+  .rbtns .btn { padding:6px 10px; font-size:12px }
+  .empty { text-align:center; color:var(--muted); padding:48px 0; font-size:14px }
+  /* shared view */
+  .share-head { margin:6px 0 10px }
+  .share-head h1 { margin:0; font-size:20px }
+  .share-meta { display:flex; gap:16px; margin:8px 0 12px; flex-wrap:wrap }
+  .share-meta div b { display:block; font-size:22px }
+  .share-meta div span { color:var(--muted); font-size:12px }
+  .share-foot { color:var(--muted); font-size:12px; margin-top:10px }
+  .notfound { text-align:center; padding:60px 0 }
+
+  @media (max-width: 760px) {
+    .editor { grid-template-columns:1fr; gap:8px }
+  }
+  @media (max-width: 600px) {
+    .top h1 { font-size:18px }
+    .nav a { padding:9px 14px; font-size:14px }
+    .btn { padding:11px 10px; font-size:14px }
+    .seg button { padding:10px 4px; font-size:14px }
+    .stepper button { width:40px; height:38px }
+    .modal input, .lock input { font-size:16px }
+    .toast { width:calc(100% - 32px) }
+    .mt { padding:9px 11px; font-size:13px }
+    .mapbox svg { height:52vh }
+    .panel { padding:10px 12px }
+    .dist { font-size:26px }
+    .row { margin-top:6px }
+    .actions { grid-template-columns:repeat(4,1fr); gap:5px; margin-top:8px }
+    .actions .btn { padding:10px 2px; font-size:12px }
+  }
+  .sh-vp-390 .editor, .sh-vp-768 .editor { grid-template-columns:1fr }
+  .sh-vp-390 .nav a { padding:9px 14px; font-size:14px }
+  .sh-vp-390 .btn { padding:11px 10px; font-size:14px }
+  .sh-vp-390 .seg button { padding:10px 4px; font-size:14px }
+  .sh-vp-390 .modal-back { position:sticky; inset:auto; top:0; height:100%; margin:-16px -12px }
+  .sh-vp-390 .toast { position:sticky; bottom:8px; transform:none; left:auto; margin-top:8px }
+  .sh-vp-390 .mapbox svg { height:400px }
+  .sh-vp-390 .panel { padding:10px 12px }
+  .sh-vp-390 .dist { font-size:26px }
+  .sh-vp-390 .row { margin-top:6px }
+  .sh-vp-390 .actions { grid-template-columns:repeat(4,1fr); gap:5px; margin-top:8px }
+  .sh-vp-390 .actions .btn { padding:10px 2px; font-size:12px }
+
+  .pinsel { position:absolute; top:10px; left:10px; display:flex; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.08); z-index:2 }
+  .pinsel button { border:0; background:none; padding:7px 11px; font:inherit; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:5px; color:var(--foreground) }
+  .pinsel button + button { border-left:1px solid var(--line) }
+  .pinsel button.on { background:#263238; color:#fff }
+  .pinsel button:disabled { opacity:.35; cursor:default }
+  .pd { width:10px; height:10px; border-radius:50%; display:inline-block }
+  .pd.s { background:#2e7d32 } .pd.m { background:#fff; border:2px solid #ff5722; width:8px; height:8px } .pd.e { background:#e53935 }
+  .zoom { position:absolute; right:10px; bottom:28px; display:flex; flex-direction:column; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.08); z-index:2 }
+  .zoom button { border:0; background:none; width:36px; height:36px; font-size:18px; cursor:pointer; color:var(--foreground) }
+  .zoom button + button { border-top:1px solid var(--line) }
+  .zoom button:disabled { opacity:.3; cursor:default }
+  .mapbox svg.panning { cursor:grabbing }
+  .mapbox svg, .thumb svg { user-select:none; -webkit-user-select:none; touch-action:none }
+  .hint { bottom:10px; max-width:calc(100% - 70px) }
+  @media (max-width: 600px) { .pinsel button { padding:10px 12px; font-size:13px } .zoom button { width:42px; height:42px } }
+  .sh-vp-390 .pinsel button { padding:10px 12px; font-size:13px }
+  .sh-vp-390 .zoom button { width:42px; height:42px }
+
+  /* ── review chrome (sh-*): keep; extend product styles elsewhere ── */
+  * { box-sizing: border-box }
+  body {
+    margin: 0; padding: 0 0 40px;
+    background: var(--background, #f6f6f6); color: var(--foreground, #3a3a3a);
+    font-family: var(--font, system-ui, sans-serif);
+  }
+  .sh-bar {
+    position: sticky; top: 0; z-index: 999;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 8px 12px; background: #191a1c; color: #d7d7d7;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .sh-bar b, .sh-control-label { color: #8a8f98; font-weight: 500 }
+  .sh-control { display: inline-flex; gap: 5px; align-items: center }
+  .sh-bar button {
+    border: 1px solid #3a3d42; background: none; color: inherit;
+    font: inherit; padding: 2px 9px; border-radius: 99px; cursor: pointer;
+  }
+  .sh-bar select {
+    width: 170px; border: 1px solid #3a3d42; background: #232428; color: inherit;
+    font: inherit; padding: 3px 28px 3px 9px; border-radius: 7px; cursor: pointer;
+    color-scheme: dark;
+  }
+  #sh-screen { width: 190px }
+  .sh-bar button.on { background: #d7d7d7; color: #191a1c; border-color: #d7d7d7 }
+  .sh-theme { display: inline-flex; border: 1px solid #3a3d42; border-radius: 99px; overflow: hidden }
+  .sh-theme button { border: 0; border-radius: 0; padding: 2px 10px }
+  .sh-spacer { flex: 1 }
+  .sh-stage { max-width: 960px; margin: 0 auto; padding: 12px 16px 0 }
+  [hidden] { display: none !important }
+
+  /* viewport presets */
+  .sh-vp-390 .sh-stage {
+    max-width: 390px; background: var(--background, #f6f6f6);
+    border: 10px solid #191a1c; border-radius: 28px;
+    padding: 16px 12px; height: min(844px, calc(100dvh - 52px));
+    overflow-y: auto; margin-top: 12px;
+  }
+  .sh-vp-768 .sh-stage {
+    max-width: 768px; border: 1px solid #c4c4c4; border-radius: 12px;
+    padding: 16px; margin-top: 12px;
+  }
+
+  /* placeholders */
+  .wf-pic  { border-radius: 4px; background:
+             repeating-linear-gradient(45deg, #e9e9e9, #e9e9e9 6px, #f2f2f2 6px, #f2f2f2 12px) }
+  .sh-theme-dark .wf-pic { background: repeating-linear-gradient(45deg,
+             color-mix(in srgb, var(--foreground) 16%, transparent) 0 6px,
+             color-mix(in srgb, var(--foreground) 8%, transparent) 6px 12px) }
+</style>
+
+<header class="sh-bar">
+  <b>proto</b>
+  <label class="sh-control"><span class="sh-control-label">screen</span><select id="sh-screen"></select></label>
+  <span class="sh-spacer"></span>
+  <label class="sh-control"><span class="sh-control-label">state</span><select id="sh-state"></select></label>
+  <button id="sh-vp">vp: full (m)</button>
+  <div class="sh-theme" id="sh-theme" role="group" aria-label="theme (t)" hidden>
+    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+  </div>
+</header>
+
+<main class="sh-stage">
+  <section data-screen="draw" data-title="경로 그리기" data-states="그린 경로,불러온 경로">
+    <nav class="appnav" data-component="new:AppNav"><a href="#" data-go-app="대회">대회</a><a href="#" class="on">러너용 지도</a></nav>
+    <div class="top">
+      <h1>러너용 지도</h1>
+      <nav class="nav" data-component="new:MapNav"><a href="#draw" class="on">경로 그리기</a><a href="#routes">내 경로</a></nav>
+    </div>
+    <div class="editor">
+      <div class="mapbox" data-component="new:RunMap">
+        <svg id="map" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" aria-label="지도"></svg>
+        <div class="pinsel" id="pinsel" data-component="new:PinTypePicker" role="group" aria-label="찍을 핀">
+          <button data-p="start"><i class="pd s"></i>출발</button><button data-p="mid"><i class="pd m"></i>중간</button><button data-p="end"><i class="pd e"></i>도착</button>
+        </div>
+        <div class="zoom" data-component="new:ZoomControl"><button class="zin" aria-label="확대">＋</button><button class="zout" aria-label="축소">−</button></div>
+        <div class="maptools">
+          <button class="mt on" id="bike">🚲 자전거도로</button>
+          <button class="mt" id="locate">◎ 내 위치</button>
+        </div>
+        <div class="hint" id="hint">지도를 눌러 출발점을 찍으세요.</div>
+        <div class="attr">지도 © NAVER · 경로 © OpenStreetMap</div>
+      </div>
+      <aside class="panel" data-component="new:RoutePanel">
+        <div class="loaded" id="loaded" hidden></div>
+        <div class="sublbl">1바퀴 거리</div>
+        <div class="dist" id="dist">0.00<small>km</small></div>
+        <div class="row">
+          <span class="sublbl">바퀴 수</span>
+          <span class="stepper"><button id="lapm" aria-label="바퀴 줄이기">−</button><span id="laps">1바퀴</span><button id="lapp" aria-label="바퀴 늘리기">＋</button></span>
+        </div>
+        <div class="row"><span class="sublbl">총 거리</span><span class="total" id="total">0.00 km</span></div>
+        <div style="margin-top:14px" class="sublbl">다음 구간 잇는 방식</div>
+        <div class="seg" id="mode"><button class="on" data-m="path">러닝길 따라</button><button data-m="line">직선</button></div>
+        <div class="actions">
+          <button class="btn" id="undo">↶ 되돌리기</button>
+          <button class="btn" id="loop">⟲ 출발점</button>
+          <button class="btn danger" id="clear">지우기</button>
+          <button class="btn primary" id="save">저장</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="modal-back" id="saveDlg" hidden>
+      <div class="modal" data-component="new:SaveDialog" role="dialog" aria-modal="true">
+        <h3>경로 저장</h3>
+        <p id="saveDesc">저장하면 내 경로에서 다시 불러오고 공유 링크를 만들 수 있어요.</p>
+        <div class="choice" id="saveChoice" hidden>
+          <label style="margin:0;color:inherit;font-size:13px"><input type="radio" name="sv" value="over" checked style="width:auto"> 불러온 경로에 덮어쓰기</label>
+          <label style="margin:0;color:inherit;font-size:13px"><input type="radio" name="sv" value="new" style="width:auto"> 새 경로로 저장</label>
+        </div>
+        <label for="rname">경로 이름</label>
+        <input id="rname" maxlength="40" placeholder="예: 여의도–반포 한강 왕복">
+        <div id="pwWrap"><label for="spw">비밀번호</label>
+        <input id="spw" type="password" placeholder="비밀번호" autocomplete="current-password"></div>
+        <div class="err" id="saveErr" hidden></div>
+        <div class="rowbtn"><button class="btn" id="saveCancel">취소</button><button class="btn primary" id="saveOk">저장</button></div>
+      </div>
+    </div>
+    <div class="toast" id="toast" hidden></div>
+  </section>
+
+  <section data-screen="routes" data-title="내 경로" data-states="목록,비어 있음">
+    <nav class="appnav" data-component="new:AppNav"><a href="#" data-go-app="대회">대회</a><a href="#" class="on">러너용 지도</a></nav>
+    <div class="top">
+      <h1>러너용 지도</h1>
+      <nav class="nav"><a href="#draw">경로 그리기</a><a href="#routes" class="on">내 경로</a></nav>
+    </div>
+    <div class="lock" id="lockBox" data-component="new:PasswordGate">
+      <b>내 경로는 비밀번호로 잠겨 있어요</b>
+      <input id="lpw" type="password" placeholder="비밀번호" autocomplete="current-password">
+      <div class="err" id="lerr" hidden style="color:#c62828;font-size:12px">비밀번호가 맞지 않아요.</div>
+      <button class="btn primary" id="lok" style="width:100%;margin-top:8px">열기</button>
+    </div>
+    <div id="routeList" hidden></div>
+    <div class="modal-back" id="delDlg" hidden>
+      <div class="modal" role="dialog" aria-modal="true" data-component="new:ConfirmDialog">
+        <h3>경로 삭제</h3>
+        <p id="delDesc"></p>
+        <div class="rowbtn"><button class="btn" id="delCancel">취소</button><button class="btn primary" id="delOk" style="background:#c62828;border-color:#c62828">삭제</button></div>
+      </div>
+    </div>
+    <div class="toast" id="toast2" hidden></div>
+  </section>
+
+  <section data-screen="shared" data-title="공유받은 경로" data-states="삭제된 경로">
+    <div data-when="Default">
+      <div class="share-head" data-component="new:SharedRouteHeader">
+        <h1 id="shName"></h1>
+      </div>
+      <div class="share-meta">
+        <div><b id="shDist"></b><span>1바퀴 거리</span></div>
+        <div><b id="shPts"></b><span>출발 · 도착</span></div>
+      </div>
+      <div class="mapbox" data-component="new:RunMap"><div class="zoom"><button class="zin" aria-label="확대">＋</button><button class="zout" aria-label="축소">−</button></div><svg id="shMap" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" aria-label="공유받은 경로 지도" style="cursor:grab"></svg>
+        <div class="attr">지도 © NAVER · 경로 © OpenStreetMap</div></div>
+      <div class="share-foot">러너용 지도로 그린 경로예요. 링크로 보기만 할 수 있어요.</div>
+    </div>
+    <div class="notfound" data-when="삭제된 경로">
+      <b>이 경로는 더 이상 볼 수 없어요</b>
+      <p style="color:var(--muted);font-size:13px">공유한 사람이 경로를 삭제했어요.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+  const stage = document.querySelector('.sh-stage');
+  const screens = [...stage.querySelectorAll('[data-screen]')];
+  const screenSelect = document.getElementById('sh-screen');
+  const stateSelect = document.getElementById('sh-state');
+  const vpBtn = document.getElementById('sh-vp');
+  const themeCtl = document.getElementById('sh-theme');
+  const themeBtns = [...themeCtl.querySelectorAll('button')];
+  let current = null;
+  let currentStates = [];
+
+  screens.forEach(s => {
+    const option = document.createElement('option');
+    option.textContent = s.dataset.title || s.dataset.screen;
+    option.value = s.dataset.screen;
+    screenSelect.append(option);
+  });
+  screenSelect.onchange = () => show(screenSelect.value);
+
+  function show(slug) {
+    current = screens.find(s => s.dataset.screen === slug) || screens[0];
+    screens.forEach(s => s.hidden = s !== current);
+    screenSelect.value = current.dataset.screen;
+    history.replaceState(null, '', '#' + current.dataset.screen);
+    buildStates();
+  }
+
+  function buildStates() {
+    const declared = (current.dataset.states || '').split(',').map(x => x.trim()).filter(Boolean);
+    currentStates = ['Default', ...declared.filter(name => name !== 'Default')];
+    stateSelect.innerHTML = '';
+    currentStates.forEach(name => {
+      const option = document.createElement('option');
+      option.textContent = name;
+      option.value = name;
+      stateSelect.append(option);
+    });
+    applyState('Default');
+  }
+
+  function applyState(name) {
+    const active = currentStates.includes(name) ? name : 'Default';
+    current.querySelectorAll('[data-when]').forEach(el => {
+      el.hidden = !el.dataset.when.split(',').map(x => x.trim()).includes(active);
+    });
+    stateSelect.value = active;
+  }
+  stateSelect.onchange = () => applyState(stateSelect.value);
+
+  window.prototypeShell = {
+    showScreen: show,
+    setState: applyState,
+    getScreen: () => current?.dataset.screen,
+    getState: () => stateSelect.value
+  };
+
+  const VPS = ['full', '390', '768'];
+  let vp = VPS.find(v => document.body.classList.contains('sh-vp-' + v)) || 'full';
+  function applyVp() {
+    VPS.forEach(v => document.body.classList.toggle('sh-vp-' + v, v === vp && v !== 'full'));
+    vpBtn.textContent = 'vp: ' + vp + ' (m)';
+    vpBtn.classList.toggle('on', vp !== 'full');
+  }
+  vpBtn.onclick = () => { vp = VPS[(VPS.indexOf(vp) + 1) % VPS.length]; applyVp(); };
+  applyVp();
+
+  const hasDark = [...document.styleSheets].some(sheet => {
+    try {
+      return [...sheet.cssRules].some(rule => (rule.selectorText || '')
+        .split(',').some(part => /\.sh-theme-dark$/.test(part.trim())));
+    } catch { return false }
+  });
+  let dark = false;
+  function applyTheme() {
+    document.documentElement.classList.toggle('sh-theme-dark', dark);
+    document.body.classList.toggle('sh-theme-dark', dark);
+    themeBtns.forEach(b => b.classList.toggle('on', (b.dataset.theme === 'dark') === dark));
+  }
+  themeCtl.hidden = !hasDark;
+  themeBtns.forEach(b => b.onclick = () => { dark = b.dataset.theme === 'dark'; applyTheme(); });
+  applyTheme();
+
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const i = screens.indexOf(current);
+    if (e.key === 'ArrowRight') show(screens[(i + 1) % screens.length].dataset.screen);
+    if (e.key === 'ArrowLeft') show(screens[(i - 1 + screens.length) % screens.length].dataset.screen);
+    if (e.key === 'm') vpBtn.click();
+    if (e.key === 't' && !themeCtl.hidden) { dark = !dark; applyTheme(); }
+  });
+
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+</script>
+<script>
+(() => {
+  const PASSWORD = 'run2027';            // dummy value for the prototype only
+  const M_PER_PX = 10, W = 800, H = 560;
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = id => document.getElementById(id);
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  /* ── fictional base map geometry ── */
+  const cy = x => 330 + 50 * Math.sin(x / 140);
+  const sx = y => 560 + 18 * Math.sin(y / 45);
+  const lines = [];
+  const poly = (pts, w, kind) => lines.push({ pts, w, kind });
+  const range = (a, b, s) => { const r = []; for (let v = a; v <= b; v += s) r.push(v); return r; };
+  poly(range(0, 800, 10).map(x => [x, cy(x) - 48]), 1, 'path');
+  poly(range(0, 800, 10).map(x => [x, cy(x) + 48]), 1, 'path');
+  const streamEnd = cy(545) - 48;
+  poly(range(0, streamEnd, 10).map(y => [sx(y) - 16, y]).concat([[sx(streamEnd) - 16, streamEnd]]), 1, 'path');
+  poly(range(0, 560, 10).map(y => [330, y]), 1.3, 'road');
+  poly(range(0, 560, 10).map(y => [700, y]), 1.3, 'road');
+  poly(range(0, 800, 10).map(x => [x, 90]), 1.3, 'road');
+  poly(range(0, 800, 10).map(x => [x, 200]), 1.3, 'road');
+  poly(range(0, 800, 10).map(x => [x, 495]), 1.3, 'road');
+  poly(range(0, 230, 10).map(y => [120, y]), 1.3, 'road');
+  poly(range(430, 560, 10).map(y => [470, y]), 1.3, 'road');
+
+  const nodes = [], adj = [];
+  lines.forEach((l, li) => {
+    let prev = -1;
+    l.pts.forEach(p => {
+      const id = nodes.length; nodes.push({ x: p[0], y: p[1], li }); adj.push([]);
+      if (prev >= 0) { const d = Math.hypot(nodes[prev].x - p[0], nodes[prev].y - p[1]) * l.w; adj[prev].push([id, d]); adj[id].push([prev, d]); }
+      prev = id;
+    });
+  });
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+    if (nodes[i].li === nodes[j].li) continue;
+    const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+    if (d < 9) { adj[i].push([j, d]); adj[j].push([i, d]); }
+  }
+  const nearest = (x, y) => { let b = 0, bd = 1e9; nodes.forEach((n, i) => { const d = (n.x - x) ** 2 + (n.y - y) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
+  const snap = p => { const n = nodes[nearest(p[0], p[1])]; return [n.x, n.y]; };
+  const cache = new Map();
+  function route(a, b) {
+    const key = a + '-' + b; if (cache.has(key)) return cache.get(key);
+    const dist = new Array(nodes.length).fill(Infinity), prev = new Array(nodes.length).fill(-1), done = new Uint8Array(nodes.length);
+    dist[a] = 0;
+    for (;;) {
+      let u = -1, best = Infinity;
+      for (let i = 0; i < nodes.length; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+      if (u < 0 || u === b) break;
+      done[u] = 1;
+      for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+    }
+    const out = []; for (let v = b; v >= 0; v = prev[v]) { out.push([nodes[v].x, nodes[v].y]); if (v === a) break; }
+    out.reverse(); cache.set(key, out); return out;
+  }
+  const len = pts => pts.reduce((s, p, i) => i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
+
+  /* ── pins → segments ──
+     a route is { start:[x,y]|null, mids:[{p,mode}], end:{p,mode}|null }
+     each pin after the start carries the mode of the segment that arrives at it */
+  function segments(r) {
+    if (!r.start) return [];
+    const chain = [{ p: r.start }].concat(r.mids, r.end ? [r.end] : []);
+    const segs = [];
+    for (let i = 1; i < chain.length; i++) {
+      const a = chain[i - 1].p, b = chain[i].p, mode = chain[i].mode;
+      if (mode === 'path') { const pts = route(nearest(...a), nearest(...b)).slice(); if (Math.hypot(pts[0][0] - a[0], pts[0][1] - a[1]) > 1) pts.unshift(a); if (Math.hypot(pts[pts.length - 1][0] - b[0], pts[pts.length - 1][1] - b[1]) > 1) pts.push(b); segs.push({ mode, pts }); }
+      else segs.push({ mode, pts: [a, b] });
+    }
+    return segs;
+  }
+  const km = r => segments(r).reduce((s, x) => s + len(x.pts), 0) * M_PER_PX / 1000;
+  const fmt = v => v.toFixed(2);
+  const same = (a, b) => a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
+  const isLoop = r => r.end && same(r.end.p, r.start);
+
+  /* ── drawing ── */
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.append(e); return e; };
+  const d = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  function drawBase(svg, bike) {
+    svg.innerHTML = '';
+    el('rect', { x: -400, y: -400, width: W + 800, height: H + 800, fill: '#eef0ea' }, svg);
+    const xs = range(0, 800, 10);
+    el('path', { d: d(xs.map(x => [x, cy(x) - 78])) + d(xs.slice().reverse().map(x => [x, cy(x) + 78])).replace('M', 'L') + 'Z', fill: '#d8e9cf' }, svg);
+    el('path', { d: d(range(0, streamEnd, 10).map(y => [sx(y) - 30, y])) + d(range(0, streamEnd, 10).reverse().map(y => [sx(y) + 22, y])).replace('M', 'L') + 'Z', fill: '#d8e9cf' }, svg);
+    el('path', { d: d(xs.map(x => [x, cy(x) - 34])) + d(xs.slice().reverse().map(x => [x, cy(x) + 34])).replace('M', 'L') + 'Z', fill: '#b5d5ef' }, svg);
+    el('path', { d: d(range(0, streamEnd + 20, 10).map(y => [sx(y), y])), stroke: '#b5d5ef', 'stroke-width': 12, fill: 'none' }, svg);
+    [[60, 20, 50, 50], [150, 110, 160, 70], [360, 20, 180, 55], [380, 110, 150, 70], [610, 110, 70, 70], [730, 20, 60, 55], [20, 440, 120, 40], [500, 440, 170, 40], [20, 510, 420, 40], [500, 510, 280, 40]]
+      .forEach(([x, y, w, h]) => el('rect', { x, y, width: w, height: h, rx: 3, fill: '#e2e2dc' }, svg));
+    lines.filter(l => l.kind === 'road').forEach(l => { el('path', { d: d(l.pts), stroke: '#cfcfc8', 'stroke-width': 11, fill: 'none' }, svg); el('path', { d: d(l.pts), stroke: '#fff', 'stroke-width': 8, fill: 'none' }, svg); });
+    lines.filter(l => l.kind === 'path').forEach(l => el('path', bike ? { d: d(l.pts), stroke: '#43a047', 'stroke-width': 3.5, fill: 'none' } : { d: d(l.pts), stroke: '#b9b9b0', 'stroke-width': 2, 'stroke-dasharray': '5 4', fill: 'none' }, svg));
+    const t = (x, y, s, o = {}) => { const e = el('text', Object.assign({ x, y, 'font-size': 13, fill: '#6b7a86', 'font-family': 'system-ui' }, o), svg); e.textContent = s; };
+    t(250, cy(250) + 5, '한강', { 'font-size': 16, fill: '#4a7fa8', 'font-weight': 600 });
+    t(sx(60) + 8, 60, '솔내천', { fill: '#4a7fa8' });
+    t(18, 86, '중앙대로'); t(18, 196, '강변로'); t(600, 491, '남부로');
+    t(338, cy(330) + 4, '푸른교', { 'font-size': 11 }); t(708, cy(700) + 4, '서림교', { 'font-size': 11 });
+    t(380, 150, '서림공원', { fill: '#6d8f60' });
+  }
+  function pin(g, p, color, label, k, ring) {
+    el('circle', { cx: p[0], cy: p[1], r: 12 * k, fill: color, stroke: ring || '#fff', 'stroke-width': 2.5 * k }, g);
+    const tx = el('text', { x: p[0], y: p[1] + 4 * k, 'text-anchor': 'middle', 'font-size': 10 * k, fill: color === '#fff' ? '#ff5722' : '#fff', 'font-weight': 700, 'font-family': 'system-ui' }, g); tx.textContent = label;
+  }
+  function drawRoute(svg, r, k = 1, thumb = false) {
+    const g = el('g', {}, svg);
+    segments(r).forEach(s => {
+      el('path', { d: d(s.pts), stroke: '#fff', 'stroke-width': 8 * k, fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
+      el('path', Object.assign({ d: d(s.pts), stroke: '#ff5722', 'stroke-width': 5 * k, fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, s.mode === 'line' ? { 'stroke-dasharray': `${9 * k} ${6 * k}` } : {}), g);
+    });
+    if (!r.start) return;
+    if (thumb) k = 1.6;
+    r.mids.forEach((m, i) => pin(g, m.p, '#fff', thumb ? '' : String(i + 1), k * 0.85, '#ff5722'));
+    if (isLoop(r)) pin(g, r.start, '#6a1b9a', thumb ? '' : '출·도', k);
+    else { if (r.end) pin(g, r.end.p, '#e53935', thumb ? '' : '도착', k); pin(g, r.start, '#2e7d32', thumb ? '' : '출발', k); }
+  }
+
+  /* ── zoomable, pannable map ── */
+  function makeMap(svg, box, onTap) {
+    const v = { x: 0, y: 0, w: W, h: H };
+    const apply = () => { svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`); box.querySelector('.zin').disabled = v.w <= 200; box.querySelector('.zout').disabled = v.w >= W; };
+    const clamp = () => { v.x = Math.min(Math.max(v.x, 0), W - v.w); v.y = Math.min(Math.max(v.y, 0), H - v.h); };
+    const zoom = f => { const cx = v.x + v.w / 2, cy0 = v.y + v.h / 2; v.w = Math.min(W, Math.max(200, v.w * f)); v.h = v.w * H / W; v.x = cx - v.w / 2; v.y = cy0 - v.h / 2; clamp(); apply(); api.redraw(); };
+    box.querySelector('.zin').onclick = e => { e.stopPropagation(); zoom(1 / 1.6); };
+    box.querySelector('.zout').onclick = e => { e.stopPropagation(); zoom(1.6); };
+    let drag = null;
+    const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+    svg.addEventListener('pointerdown', e => { drag = { sx: e.clientX, sy: e.clientY, vx: v.x, vy: v.y, moved: false, scale: v.w / svg.getBoundingClientRect().width }; });
+    svg.addEventListener('pointermove', e => {
+      if (!drag) return; const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+      if (v.w >= W) return;                      // nothing to pan at full extent
+      drag.moved = true; svg.classList.add('panning'); svg.setPointerCapture(e.pointerId);
+      v.x = drag.vx - dx * drag.scale; v.y = drag.vy - dy * drag.scale; clamp(); apply();
+    });
+    svg.addEventListener('pointerup', e => { const tap = drag && !drag.moved; drag = null; svg.classList.remove('panning'); if (tap && onTap) onTap(pt(e)); });
+    svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1 / 1.25 : 1.25); }, { passive: false });
+    const api = { k: () => v.w / W, reset: () => { v.x = 0; v.y = 0; v.w = W; v.h = H; apply(); }, redraw: () => {} };
+    apply();
+    return api;
+  }
+
+  /* dummy saved routes */
+  const L = (x, o) => [x, cy(x) + o];
+  const mk = (start, mids, end, endMode = 'path') => ({ start: snap(start), mids: mids.map(m => ({ p: m[1] === 'line' ? m[0] : snap(m[0]), mode: m[1] || 'path' })), end: end ? { p: endMode === 'line' ? end : snap(end), mode: endMode } : null });
+  let saved = [
+    Object.assign({ id: 'r1', name: '여의도–반포 한강 루프', date: '2026-12-14' }, mk(L(60, -48), [[L(320, -48)], [L(690, -48)], [L(690, 48)], [L(340, 48)], [snap(L(70, 48)), 'path']], snap(L(60, -48)), 'line')),
+    Object.assign({ id: 'r2', name: '솔내천 아침 편도', date: '2026-12-09' }, mk([sx(20) - 16, 20], [[[sx(150) - 16, 150]]], [sx(streamEnd) - 16, streamEnd])),
+    Object.assign({ id: 'r3', name: '서림공원 점심 3K (트랙 포함)', date: '2026-11-28' }, mk([330, 200], [[[330, 90]], [[470, 120], 'line'], [[500, 160], 'line']], [330, 200], 'line')),
+  ];
+  saved[2].end.p = saved[2].start.slice();
+  saved[0].end.p = saved[0].start.slice();
+  const initialSaved = clone(saved);
+
+  /* ── editor ── */
+  const svg = $('map');
+  let bike = true, mode = 'path', laps = 1, pinType = 'start', R = { start: null, mids: [], end: null }, history = [], loadedId = null, unlocked = false;
+  const map = makeMap(svg, svg.parentElement, tap);
+  map.redraw = renderEditor;
+  function autoPin() { pinType = !R.start ? 'start' : 'mid'; }
+  function renderEditor() {
+    drawBase(svg, bike);
+    drawRoute(svg, R, map.k());
+    const k = km(R);
+    $('dist').innerHTML = `${fmt(k)}<small>km</small>`;
+    $('laps').textContent = `${laps}바퀴`;
+    $('total').textContent = `${fmt(k * laps)} km`;
+    const has = segments(R).length > 0;
+    $('undo').disabled = !history.length; $('clear').disabled = !R.start; $('loop').disabled = !has; $('save').disabled = !has;
+    $('bike').classList.toggle('on', bike);
+    [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+    [...$('pinsel').children].forEach(b => { b.classList.toggle('on', b.dataset.p === pinType); b.disabled = b.dataset.p !== 'start' && !R.start; });
+    $('hint').textContent =
+      pinType === 'start' ? (R.start ? '누른 곳으로 출발 핀을 옮겨요.' : '지도를 눌러 출발 핀을 찍으세요.') :
+      pinType === 'end' ? (R.end ? '누른 곳으로 도착 핀을 옮겨요.' : '지도를 눌러 도착 핀을 찍으세요.') :
+      `누른 곳에 중간 핀 ${R.mids.length + 1}을 추가해요.` + (mode === 'line' ? ' (직선으로 이어요)' : '');
+    const lr = saved.find(r => r.id === loadedId);
+    $('loaded').hidden = !lr; if (lr) $('loaded').textContent = `불러온 경로: ${lr.name}`;
+  }
+  function tap(p) {
+    history.push(clone(R));
+    const q = mode === 'path' ? snap(p) : p;
+    if (pinType === 'start') { R.start = Math.hypot(snap(p)[0] - p[0], snap(p)[1] - p[1]) < 40 ? snap(p) : p; if (isLoop(R)) R.end.p = R.start.slice(); if (!R.end && !R.mids.length) pinType = 'mid'; }
+    else if (pinType === 'mid') R.mids.push({ p: q, mode });
+    else { R.end = { p: q, mode }; pinType = 'mid'; }
+    if (prototypeShell.getState() === 'Default' && R.start) prototypeShell.setState('그린 경로');
+    renderEditor();
+  }
+  $('pinsel').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { pinType = b.dataset.p; renderEditor(); } };
+  $('bike').onclick = () => { bike = !bike; renderEditor(); };
+  $('locate').onclick = () => toast('toast', '내 위치로 지도를 옮겼어요. (시안에서는 이동하지 않아요)');
+  $('mode').onclick = e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.m; renderEditor(); } };
+  $('lapm').onclick = () => { laps = Math.max(1, laps - 1); renderEditor(); };
+  $('lapp').onclick = () => { laps = Math.min(30, laps + 1); renderEditor(); };
+  $('undo').onclick = () => { if (!history.length) return; R = history.pop(); autoPin(); if (!R.start && prototypeShell.getState() !== 'Default') prototypeShell.setState('Default'); renderEditor(); };
+  $('clear').onclick = () => { history.push(clone(R)); R = { start: null, mids: [], end: null }; laps = 1; loadedId = null; autoPin(); renderEditor(); };
+  $('loop').onclick = () => {
+    if (isLoop(R)) return toast('toast', '이미 출발점으로 돌아와 있어요.');
+    history.push(clone(R));
+    if (R.end) R.mids.push({ p: R.end.p, mode: R.end.mode });   // the old finish becomes a waypoint
+    R.end = { p: R.start.slice(), mode }; pinType = 'mid'; renderEditor();
+  };
+
+  /* save */
+  $('save').onclick = () => {
+    const lr = saved.find(r => r.id === loadedId);
+    $('saveChoice').hidden = !lr; $('rname').value = lr ? lr.name : '';
+    $('pwWrap').hidden = unlocked; $('spw').value = ''; $('saveErr').hidden = true; $('saveDlg').hidden = false; $('rname').focus();
+  };
+  $('saveCancel').onclick = () => $('saveDlg').hidden = true;
+  $('saveOk').onclick = () => {
+    const name = $('rname').value.trim();
+    if (!name) { $('saveErr').textContent = '경로 이름을 입력하세요.'; $('saveErr').hidden = false; return; }
+    if (!unlocked && $('spw').value !== PASSWORD) { $('saveErr').textContent = '비밀번호가 맞지 않아요.'; $('saveErr').hidden = false; return; }
+    unlocked = true;
+    const over = loadedId && document.querySelector('input[name=sv]:checked').value === 'over';
+    const data = Object.assign({ name, date: '2026-12-17' }, clone(R));
+    let r;
+    if (over) { r = saved.find(x => x.id === loadedId); Object.assign(r, data); }
+    else { r = Object.assign({ id: 'r' + Date.now() }, data); saved.unshift(r); loadedId = r.id; }
+    $('saveDlg').hidden = true; renderEditor();
+    toast('toast', over ? '덮어썼어요. 공유 링크는 그대로예요.' : '저장했어요.', { label: '공유 링크 복사', fn: () => copyLink(r, 'toast') });
+  };
+
+  /* routes list */
+  function renderList() {
+    $('lockBox').hidden = unlocked; $('routeList').hidden = !unlocked;
+    if (!unlocked) return;
+    if (!saved.length) { $('routeList').innerHTML = '<div class="empty">저장한 경로가 없어요.<br>경로 그리기에서 경로를 그리고 저장해 보세요.</div>'; return; }
+    $('routeList').innerHTML = `<p class="sublbl">저장한 경로 ${saved.length}개</p>` + saved.map(r => `
+      <article class="rcard" data-component="new:RouteCard">
+        <div class="thumb"><svg viewBox="0 0 800 560" data-thumb="${r.id}" preserveAspectRatio="xMidYMid slice"></svg></div>
+        <div>
+          <div class="rname">${r.name}</div>
+          <div class="rmeta">${fmt(km(r))} km · ${isLoop(r) ? '루프' : '편도'} · ${r.date} 저장</div>
+          <div class="rbtns">
+            <button class="btn" data-act="open" data-id="${r.id}">불러오기</button>
+            <button class="btn" data-act="share" data-id="${r.id}">공유 링크 복사</button>
+            <button class="btn danger" data-act="del" data-id="${r.id}">삭제</button>
+          </div>
+        </div>
+      </article>`).join('');
+    saved.forEach(r => { const t = document.querySelector(`[data-thumb="${r.id}"]`); drawBase(t, false); drawRoute(t, r, 1, true); });
+  }
+  $('lok').onclick = () => { if ($('lpw').value !== PASSWORD) { $('lerr').hidden = false; return; } unlocked = true; $('lerr').hidden = true; prototypeShell.setState(saved.length ? '목록' : '비어 있음'); renderList(); };
+  $('lpw').onkeydown = e => { if (e.key === 'Enter') $('lok').click(); };
+  let delId = null;
+  $('routeList').onclick = e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const r = saved.find(x => x.id === b.dataset.id);
+    if (b.dataset.act === 'open') { R = { start: r.start.slice(), mids: clone(r.mids), end: clone(r.end) }; history = []; loadedId = r.id; laps = 1; autoPin(); map.reset(); prototypeShell.showScreen('draw'); prototypeShell.setState('불러온 경로'); renderEditor(); }
+    if (b.dataset.act === 'share') copyLink(r, 'toast2');
+    if (b.dataset.act === 'del') { delId = r.id; $('delDesc').textContent = `"${r.name}"을(를) 삭제할까요? 이 경로의 공유 링크도 더 이상 열리지 않아요.`; $('delDlg').hidden = false; }
+  };
+  $('delCancel').onclick = () => $('delDlg').hidden = true;
+  $('delOk').onclick = () => { saved = saved.filter(x => x.id !== delId); if (loadedId === delId) loadedId = null; $('delDlg').hidden = true; if (!saved.length) prototypeShell.setState('비어 있음'); renderList(); toast('toast2', '삭제했어요.'); };
+
+  /* shared view */
+  let sharedId = 'r1';
+  const shMap = makeMap($('shMap'), $('shMap').parentElement, null);
+  shMap.redraw = renderShared;
+  function renderShared() {
+    const r = saved.find(x => x.id === sharedId) || saved[0];
+    if (!r) { prototypeShell.setState('삭제된 경로'); return; }
+    $('shName').textContent = r.name; $('shDist').textContent = `${fmt(km(r))} km`;
+    $('shPts').textContent = isLoop(r) ? '같은 곳 (루프)' : '다른 곳 (편도)';
+    drawBase($('shMap'), true); drawRoute($('shMap'), r, shMap.k());
+  }
+  function copyLink(r, tid) { toast(tid, `공유 링크를 복사했어요. run.example/r/${r.id.slice(-6)}`, { label: '열어보기', fn: () => { sharedId = r.id; shMap.reset(); prototypeShell.showScreen('shared'); renderShared(); } }); }
+
+  function toast(id, msg, action) {
+    const t = $(id); t.innerHTML = ''; const s = document.createElement('span'); s.textContent = msg; t.append(s);
+    if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = () => { t.hidden = true; action.fn(); }; t.append(b); }
+    t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, action ? 6000 : 2600);
+  }
+
+  document.querySelector('.sh-stage').addEventListener('click', e => {
+    const n = e.target.closest('a[data-go-app]'); if (!n) return;
+    e.preventDefault();
+    const id = prototypeShell.getScreen() === 'routes' ? 'toast2' : 'toast';
+    toast(id, '실제 서비스에서는 대회 목록 화면으로 이동해요. (시안이라 이동하지 않아요)');
+  });
+  /* keep product state in step with the review selectors */
+  function sync(src) {
+    const scr = prototypeShell.getScreen(), st = prototypeShell.getState();
+    if (scr === 'draw') {
+      if (st === 'Default') { R = { start: null, mids: [], end: null }; history = []; loadedId = null; laps = 1; }
+      if (st === '그린 경로' && !R.start) { R = mk(L(120, -48), [[L(470, -48)], [[sx(150) - 16, 150]]], [sx(30) - 16, 30]); history = []; loadedId = null; }
+      if (st === '불러온 경로' && !loadedId) { const r = saved[0]; R = { start: r.start.slice(), mids: clone(r.mids), end: clone(r.end) }; loadedId = r.id; }
+      autoPin(); renderEditor();
+    }
+    if (scr === 'routes') {
+      if (src === 'state') unlocked = st !== 'Default';
+      if (st === '비어 있음') saved = [];
+      if (st === '목록' && !saved.length) saved = clone(initialSaved);
+      if (st === 'Default' && unlocked) return prototypeShell.setState(saved.length ? '목록' : '비어 있음'), renderList();
+      renderList();
+    }
+    if (scr === 'shared' && st === 'Default') renderShared();
+  }
+  $('sh-state').addEventListener('change', () => sync('state'));
+  $('sh-screen').addEventListener('change', () => sync('screen'));
+  addEventListener('hashchange', () => sync('screen'));
+  sync('screen');
+})();
+</script>

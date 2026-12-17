@@ -1,0 +1,14 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# local agent links (absolute paths on this machine; sources live in .agents/skills)
+.claude/skills/
+.claude/settings.local.json
+
+# build and tooling
+node_modules/
+.vercel/
+.next/
+dist/
