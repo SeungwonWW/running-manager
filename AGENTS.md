@@ -21,6 +21,17 @@ Maps product). No official agent skill exists. When work touches the map,
 first read the current official docs at
 https://navermaps.github.io/maps.js.ncp/docs/ and reconcile them with the
 script version the project loads.
+
+Location search uses two NAVER APIs, called from the server so keys stay
+secret. No official agent skill exists for either. When work touches search,
+first read the current official docs and reconcile them with the request
+format the project sends:
+- Place names: NAVER Search API, local search
+  (https://developers.naver.com/docs/serviceapi/search/local/local.md),
+  keyed by a NAVER Developers application.
+- Addresses: NCP Maps Geocoding
+  (https://api.ncloud-docs.com/docs/application-maps-geocoding), keyed by the
+  same NCP Maps application as the map.
 <!-- stack-context:naver-maps:end -->
 
 <!-- stack-context:neon:start -->
