@@ -1,0 +1,3 @@
+#!/bin/sh
+# Post-release check 실행 파일. 사용: docs/specs/race-registration-alert/check-alerts [--since YYYY-MM-DD]
+exec node --env-file-if-exists=.env.local "$(dirname "$0")/check-alerts.mjs" "$@"

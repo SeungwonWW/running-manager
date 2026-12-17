@@ -46,3 +46,6 @@ next-env.d.ts
 # local agent links and settings
 .claude/skills/
 .claude/settings.local.json
+
+.vercel
+.env*
