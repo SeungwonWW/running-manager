@@ -1,12 +1,17 @@
 @import "tailwindcss";
 
-/* 승인된 시안(docs/specs/race-registration-alert/prototype.html)의 팔레트 */
+/* 러닝 테마 팔레트: 러닝 오렌지(지도 경로 색과 같은 계열) + 형광 라임 포인트 + 짙은 잉크 */
 :root {
-  --background: #f6f6f6;
+  --background: #f5f4f0;
   --surface: #ffffff;
-  --foreground: #3a3a3a;
-  --muted: #9a9a9a;
-  --line: #dcdcdc;
+  --foreground: #1c1d24;
+  --muted: #7d7f8a;
+  --line: #e4e2dc;
+  --primary: #ff5722;
+  --primary-strong: #e64a19;
+  --primary-soft: #fff0ea;
+  --accent: #c6f432;
+  --ink: #15161d;
 }
 
 @theme inline {
@@ -15,12 +20,63 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-ink: var(--ink);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+/* 상단 바 아래 얇은 페이스 라인: 오렌지→라임 그라데이션 위로 빛이 한 번씩 지나간다 */
+.pace-line {
+  background:
+    linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.9) 50%, transparent 100%) -30% 0 / 30% 100% no-repeat,
+    linear-gradient(90deg, transparent 0%, var(--primary) 25%, var(--accent) 75%, transparent 100%);
+  animation: sheen 4.5s ease-in-out infinite;
+}
+@keyframes sheen {
+  0% { background-position: -30% 0, 0 0; }
+  60%, 100% { background-position: 130% 0, 0 0; }
+}
+
+button:not(:disabled),
+a,
+[role="button"] {
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

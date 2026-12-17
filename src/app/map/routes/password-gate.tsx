@@ -26,7 +26,8 @@ export function PasswordGate({ unlock }: { unlock: typeof unlockAction }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto my-10 w-[min(360px,92%)] rounded-xl border border-line bg-surface p-5 text-center">
+    <form onSubmit={submit} className="mx-auto my-10 w-[min(360px,92%)] animate-pop rounded-2xl border border-line bg-surface p-6 text-center shadow-sm">
+      <div aria-hidden className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-primary-soft text-2xl">🔒</div>
       <b>내 경로는 비밀번호로 잠겨 있어요</b>
       <input
         type="password"
@@ -35,10 +36,10 @@ export function PasswordGate({ unlock }: { unlock: typeof unlockAction }) {
         autoComplete="current-password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        className="mb-1.5 mt-3 w-full rounded-lg border border-line px-2.5 py-2.5 text-base"
+        className="mb-1.5 mt-3 w-full rounded-xl border border-line px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
       {error && <p role="alert" className="text-xs text-[#c62828]">{error}</p>}
-      <button type="submit" disabled={pending} className="mt-2 w-full rounded-lg border border-foreground bg-foreground px-2.5 py-2.5 text-[13px] text-white disabled:opacity-40">열기</button>
+      <button type="submit" disabled={pending} className="mt-2 w-full rounded-xl border border-primary bg-primary px-2.5 py-2.5 text-sm font-bold text-white hover:bg-primary-strong disabled:opacity-40">열기</button>
     </form>
   )
 }
