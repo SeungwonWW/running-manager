@@ -95,6 +95,13 @@ describe('대회 목록', () => {
     expect(bada.queryByText(/코스/)).toBeNull()
   })
 
+  test('대회일이 오늘(한국시간)보다 앞선 대회는 갱신이 늦어져도 보이지 않는다', () => {
+    setup({ races: [...races, race(7, { name: '어제 끝난 대회', date: '2026-12-16' }), race(8, { name: '오늘 대회', date: TODAY })] })
+    expect(screen.queryByRole('article', { name: '어제 끝난 대회' })).toBeNull()
+    expect(screen.getByRole('article', { name: '오늘 대회' })).toBeDefined()
+    expect(screen.getByText('오늘 이후 대회 7개')).toBeDefined()
+  })
+
   test('갱신 실패 배너가 있으면 보이고, 없으면 보이지 않는다', () => {
     setup({ banner: '오늘 자정 갱신에 실패했습니다. 기준 안내' })
     expect(screen.getByRole('alert').textContent).toContain('오늘 자정 갱신에 실패했습니다.')

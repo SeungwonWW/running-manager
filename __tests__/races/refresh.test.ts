@@ -175,6 +175,26 @@ describe('갱신: 일부 읽기 실패', () => {
   })
 })
 
+describe('갱신: 시간 예산', () => {
+  test('상세 읽기가 시간 예산을 넘기면 남은 대회는 건너뛰고(직전 정보 유지) 갱신은 끝까지 마친다', async () => {
+    world.lists.set(2027, [
+      { no: 2, m: 3, d: 7 },
+      { no: 3, m: 3, d: 8 },
+      { no: 4, m: 3, d: 9 },
+    ])
+    world.details.set(3, { name: '셋째', date: '2027년3월8일' })
+    world.details.set(4, { name: '넷째', date: '2027년3월9일' })
+    let t = Date.parse(DAY1)
+    // now()를 부를 때마다 100초가 지난다. 예산(230초)을 넘긴 뒤의 상세는 읽지 않아야 한다.
+    const now = () => new Date((t += 100_000))
+    const result = await runRefresh({ now, fetchText: world.fetchText, store, send: world.send })
+    expect(result.ok).toBe(true)
+    expect(result.detailFailures).toBeGreaterThan(0)
+    const detailUrls = world.requested.filter((u) => u.includes('view.php'))
+    expect(detailUrls.length).toBeLessThan(4)
+  })
+})
+
 describe('갱신: 알림', () => {
   test('접수 정보 공개 알림은 갱신이 다시 실행돼도 한 번만 보낸다', async () => {
     await run(DAY1)

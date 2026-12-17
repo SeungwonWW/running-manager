@@ -53,7 +53,11 @@ export function RaceBoard({ races: initial, today, updatedAt, banner, unlocked: 
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  const races = useMemo(() => initial.map((r) => ({ ...r, favorite: favorites.has(r.no) })), [initial, favorites])
+  // 갱신이 늦거나 실패해도 대회일이 지난 대회는 보여주지 않는다.
+  const races = useMemo(
+    () => initial.filter((r) => r.date >= today).map((r) => ({ ...r, favorite: favorites.has(r.no) })),
+    [initial, favorites, today],
+  )
   const rows = filterRaces({ races, tab, month, query })
   const months = monthButtons(races)
 

@@ -12,6 +12,19 @@ export type RaceDetail = {
   homepage: string | null
 }
 
+/** http(s) 주소만 받는다. 스킴이 없으면 http://를 붙이고, 그 밖의 스킴(javascript: 등)이나 잘못된 값은 버린다. */
+function normalizeHomepage(href: string): string | null {
+  const value = href.trim()
+  if (!value) return null
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `http://${value}`
+  try {
+    const url = new URL(withScheme)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? withScheme : null
+  } catch {
+    return null
+  }
+}
+
 export function decodeHtml(bytes: Uint8Array, label: string): string {
   return new TextDecoder(label).decode(bytes)
 }
@@ -51,6 +64,6 @@ export function parseDetail(html: string): RaceDetail | null {
     region: text('대회지역'),
     place: text('대회장소'),
     registrationRaw: text('접수기간'),
-    homepage: home ? decodeEntities(home[1]).trim() : null,
+    homepage: home ? normalizeHomepage(decodeEntities(home[1])) : null,
   }
 }

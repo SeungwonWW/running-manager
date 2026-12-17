@@ -49,6 +49,15 @@ describe('마라톤온라인 상세', () => {
     expect(parseDetail(noLink)?.homepage).toBeNull()
   })
 
+  test('홈페이지는 http(s) 주소만 받고, 스킴 없는 주소는 http://를 붙인다', () => {
+    const withHome = (href: string) => parseDetail(html.replace('http://www.xn--zl2bt5ndwfh3g20k.kr/', href))?.homepage
+    expect(withHome('javascript:alert(1)')).toBeNull()
+    expect(withHome('data:text/html,hi')).toBeNull()
+    expect(withHome('ftp://x.kr/a')).toBeNull()
+    expect(withHome('www.example.com/run')).toBe('http://www.example.com/run')
+    expect(withHome('HTTPS://Example.com/run')).toBe('HTTPS://Example.com/run')
+  })
+
   test('상세 페이지가 아니면 null이다', () => {
     expect(parseDetail('<html>접속 오류</html>')).toBeNull()
   })

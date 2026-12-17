@@ -30,6 +30,8 @@ const DETAIL_TIMEOUT_MS = 20_000
 const HOMEPAGE_TIMEOUT_MS = 10_000
 /** 함수 제한(5분)을 넘기지 않도록, 이 시간이 지나면 공식 홈페이지 읽기는 건너뛰고 직전 코스 링크를 유지한다. */
 const HOMEPAGE_BUDGET_MS = 200_000
+/** 상세 읽기도 이 시간을 넘기면 남은 대회는 건너뛴다(직전 정보 유지). 그래야 5분 제한에 잘려 실패 알림 없이 멈추지 않는다. */
+const DETAIL_BUDGET_MS = 230_000
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length)
@@ -62,7 +64,10 @@ async function buildSnapshots(ports: RefreshPorts, entries: ListEntry[], previou
   let detailFailures = 0
   const built = await mapLimit(entries, CONCURRENCY, async (entry) => {
     const prev = previous.get(entry.no)
-    const html = await ports.fetchText(`${ROADRUN}/view.php?no=${entry.no}`, { timeoutMs: DETAIL_TIMEOUT_MS, charset: 'euc-kr' })
+    const overBudget = ports.now().getTime() - startedAt > DETAIL_BUDGET_MS
+    const html = overBudget
+      ? null
+      : await ports.fetchText(`${ROADRUN}/view.php?no=${entry.no}`, { timeoutMs: DETAIL_TIMEOUT_MS, charset: 'euc-kr' })
     const detail = html === null ? null : parseDetail(html)
     if (!detail) {
       detailFailures++
